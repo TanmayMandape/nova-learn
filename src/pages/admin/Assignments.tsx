@@ -14,6 +14,7 @@ import { useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api";
 import { getDemoUser, getActiveClassroom, ClassroomInfo } from "@/lib/auth";
 import { toast } from "sonner";
+import { DEMO_ASSIGNMENT } from "@/data/demoLecture";
 
 const inputClass =
   "w-full px-4 py-3 rounded-xl bg-muted/50 border border-border text-xs text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/50 transition-all";

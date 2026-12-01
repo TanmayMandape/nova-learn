@@ -23,7 +23,7 @@ def get_groq_client():
 def safe_groq_call(prompt: str, model: str = "llama-3.3-70b-versatile", max_tokens: int = 1200) -> str:
     client = get_groq_client()
     if not client:
-        return ""
+        return "ERROR: GROQ_API_KEY is not configured in backend/.env"
     try:
         response = client.chat.completions.create(
             model=model,
@@ -82,29 +82,24 @@ def call_llm_json(prompt: str, context: str = "", question: str = "") -> Dict[st
 
 
 def generate_notes(transcript: str) -> str:
+    cleaned = (transcript or "").strip()
+    if not cleaned or len(cleaned) < 10:
+        raise ValueError("Transcript is too short or empty to generate lecture notes.")
+
     prompt = f"""Generate clear structured lecture notes from this transcript.
 Use numbered points. Keep it concise, educational, and well organized.
-Transcript: {transcript}
+Transcript: {cleaned}
 Return only the notes, no extra conversational preamble."""
 
     result = safe_groq_call(prompt)
-    if result and not result.startswith("ERROR:"):
-        return result.strip()
+    if not result:
+        raise RuntimeError("AI provider returned empty response or is not configured.")
+    if result.startswith("ERROR:"):
+        # Do not silently substitute static notes when AI generation fails
+        error_msg = result.replace("ERROR:", "").strip()
+        raise RuntimeError(f"AI Notes Generation failed ({error_msg})")
 
-    # Fallback note generator
-    lines = [s.strip() for s in transcript.split(".") if len(s.strip()) > 15]
-    if not lines:
-        lines = ["Fundamental lecture concepts and practical examples covered in today's session."]
-
-    notes = [f"📚 **Lecture Summary & Key Concepts** ({len(lines)} topics covered):"]
-    for i, line in enumerate(lines[:8]):
-        notes.append(f"{i + 1}. **Concept {i + 1}**: {line.capitalize()}.")
-
-    notes.append("\n💡 **Action Items for Students**:")
-    notes.append("- Review the lecture transcript and associated course PDF notes.")
-    notes.append("- Attempt the 10-question AI assignment to earn classroom credits.")
-    notes.append("- Ask any doubts using the AI Doubt Solver.")
-    return "\n".join(notes)
+    return result.strip()
 
 
 def extract_keywords(transcript: str) -> List[str]:

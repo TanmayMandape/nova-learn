@@ -19,7 +19,6 @@ import PDFExplainer from "./pages/student/PDFExplainer";
 import StudentAssignments from "./pages/student/StudentAssignments";
 import Chatbot from "./pages/student/Chatbot";
 import Profile from "./pages/student/Profile";
-import StudentDemoLecture from "./pages/student/DemoLecture";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -43,7 +42,6 @@ const App = () => (
           </Route>
           <Route path="/student" element={<StudentDashboard />}>
             <Route path="announcements" element={<StudentAnnouncements />} />
-            <Route path="demo-lecture" element={<StudentDemoLecture />} />
             <Route path="notes" element={<AINotes />} />
             <Route path="explainer" element={<PDFExplainer />} />
             <Route path="assignments" element={<StudentAssignments />} />

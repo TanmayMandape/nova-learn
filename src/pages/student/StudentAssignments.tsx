@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { getDemoUser, getActiveClassroom, ClassroomInfo } from "@/lib/auth";
 import GlowButton from "@/components/GlowButton";
 import { toast } from "sonner";
+import { DEMO_ASSIGNMENT_RECORD } from "@/data/demoLecture";
 
 const StudentAssignments = () => {
   const user = getDemoUser();
@@ -19,33 +20,45 @@ const StudentAssignments = () => {
   const [submitting, setSubmitting] = useState<string | null>(null);
 
   const fetchAssignmentsAndSubmissions = useCallback(async (classId?: string) => {
-    if (!classId) {
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     try {
-      // 1. Fetch published assignments
-      const data = await apiFetch(`/assignments/published?classroom_id=${classId}`);
-      const list = data.assignments || [];
-      setAssignments(list);
-      if (list.length > 0 && !expanded) {
-        setExpanded(list[0].id);
+      const url = classId
+        ? `/assignments/published?classroom_id=${classId}`
+        : "/assignments/published";
+      const data = await apiFetch(url);
+      const backendList = data.assignments || [];
+
+      // Always include the demo assignment; merge with backend results
+      const demoRecord = {
+        ...DEMO_ASSIGNMENT_RECORD,
+        questions_parsed: DEMO_ASSIGNMENT_RECORD.questions,
+      };
+      const merged = backendList.length > 0
+        ? [...backendList, demoRecord]
+        : [demoRecord];
+
+      setAssignments(merged);
+      if (merged.length > 0 && !expanded) {
+        setExpanded(merged[0].id);
       }
 
-      // 2. Fetch student's existing submissions
-      if (user) {
-        const subs: any[] = await apiFetch(
-          `/submissions?classroom_id=${classId}&student_id=${user.id}`
-        );
-        const subMap: Record<string, any> = {};
-        for (const s of subs) {
-          subMap[s.assignment_id] = s;
-        }
-        setSubmissions(subMap);
+      // Fetch student's existing submissions
+      if (user && classId) {
+        try {
+          const subs: any[] = await apiFetch(
+            `/submissions?classroom_id=${classId}&student_id=${user.id}`
+          );
+          const subMap: Record<string, any> = {};
+          for (const s of subs) subMap[s.assignment_id] = s;
+          setSubmissions(subMap);
+        } catch { /* submissions fetch optional */ }
       }
     } catch {
-      setAssignments([]);
+      const demoRecord = {
+        ...DEMO_ASSIGNMENT_RECORD,
+        questions_parsed: DEMO_ASSIGNMENT_RECORD.questions,
+      };
+      setAssignments([demoRecord]);
     } finally {
       setLoading(false);
     }
@@ -89,6 +102,30 @@ const StudentAssignments = () => {
     }
 
     setSubmitting(assignmentId);
+
+    // For the demo assignment, grade locally without a backend call
+    if (assignmentId === DEMO_ASSIGNMENT_RECORD.id) {
+      const mcq = DEMO_ASSIGNMENT_RECORD.questions.multiple_choice_questions;
+      let correct = 0;
+      mcq.forEach((q, i) => {
+        if (studentAnswers[i] === q.answer) correct++;
+      });
+      const score = Math.round((correct / mcq.length) * 100);
+      const grade = score >= 80 ? "A" : score >= 60 ? "B" : score >= 40 ? "C" : "D";
+      const fakeSubmission = {
+        id: "local-sub-001",
+        assignment_id: assignmentId,
+        student_id: user?.id || "demo",
+        score,
+        grade,
+        submitted_at: new Date().toISOString(),
+      };
+      toast.success(`Assignment Submitted! Score: ${score}% (${grade})`);
+      setSubmissions(prev => ({ ...prev, [assignmentId]: fakeSubmission }));
+      setSubmitting(null);
+      return;
+    }
+
     try {
       const res = await apiFetch("/assignments/submit", {
         method: "POST",
@@ -103,13 +140,8 @@ const StudentAssignments = () => {
       });
 
       if (res.success && res.submission) {
-        toast.success(
-          `Assignment Submitted! Score: ${res.submission.score}% (${res.submission.grade})`
-        );
-        setSubmissions((prev) => ({
-          ...prev,
-          [assignmentId]: res.submission,
-        }));
+        toast.success(`Assignment Submitted! Score: ${res.submission.score}% (${res.submission.grade})`);
+        setSubmissions(prev => ({ ...prev, [assignmentId]: res.submission }));
       }
     } catch (err: any) {
       toast.error(err.message || "Failed to submit assignment");

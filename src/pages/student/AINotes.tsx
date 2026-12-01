@@ -3,12 +3,13 @@ import { motion } from "framer-motion";
 import { Sparkles, BookOpen, GraduationCap, Calendar, FileText } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { getActiveClassroom, ClassroomInfo } from "@/lib/auth";
+import { DEMO_LECTURE_RECORD } from "@/data/demoLecture";
 
 const AINotes = () => {
   const [activeClass, setActiveClass] = useState<ClassroomInfo | null>(getActiveClassroom());
-  const [lectures, setLectures] = useState<any[]>([]);
-  const [selected, setSelected] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [lectures, setLectures] = useState<any[]>([DEMO_LECTURE_RECORD]);
+  const [selected, setSelected] = useState<any>(DEMO_LECTURE_RECORD);
+  const [loading, setLoading] = useState(false);
 
   const fetchNotes = async (classId?: string) => {
     setLoading(true);
@@ -16,15 +17,14 @@ const AINotes = () => {
       const url = classId ? `/lectures/?classroom_id=${classId}` : "/lectures/";
       const list = await apiFetch(url);
       const data = Array.isArray(list) ? list : [];
-      setLectures(data);
-      if (data.length > 0) {
-        setSelected(data[0]);
-      } else {
-        setSelected(null);
-      }
+      // Merge backend lectures with the demo record; demo appears if backend is empty
+      const merged = data.length > 0 ? [...data, DEMO_LECTURE_RECORD] : [DEMO_LECTURE_RECORD];
+      setLectures(merged);
+      setSelected(merged[0]);
     } catch {
-      setLectures([]);
-      setSelected(null);
+      // On error, still show the demo lecture
+      setLectures([DEMO_LECTURE_RECORD]);
+      setSelected(DEMO_LECTURE_RECORD);
     } finally {
       setLoading(false);
     }
