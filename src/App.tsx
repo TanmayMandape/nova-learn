@@ -15,6 +15,7 @@ import DemoLecture from "./pages/admin/DemoLecture";
 import StudentDashboard from "./pages/student/StudentDashboard";
 import AINotes from "./pages/student/AINotes";
 import StudentAnnouncements from "./pages/student/StudentAnnouncements";
+import LearningMaterials from "./pages/student/LearningMaterials";
 import PDFExplainer from "./pages/student/PDFExplainer";
 import StudentAssignments from "./pages/student/StudentAssignments";
 import Chatbot from "./pages/student/Chatbot";
@@ -42,6 +43,7 @@ const App = () => (
           </Route>
           <Route path="/student" element={<StudentDashboard />}>
             <Route path="announcements" element={<StudentAnnouncements />} />
+            <Route path="materials" element={<LearningMaterials />} />
             <Route path="notes" element={<AINotes />} />
             <Route path="explainer" element={<PDFExplainer />} />
             <Route path="assignments" element={<StudentAssignments />} />

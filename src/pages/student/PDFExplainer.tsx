@@ -40,20 +40,22 @@ const PDFExplainer = () => {
   const [response, setResponse] = useState<ExplainerResponse | null>(null);
 
   useEffect(() => {
-    if (activeClass) {
-      apiFetch(`/materials/?classroom_id=${activeClass.id}`)
-        .then((res) => setMaterials(res.materials || []))
-        .catch(() => {});
-    }
+    const url = activeClass
+      ? `/materials/?classroom_id=${activeClass.id}`
+      : "/materials/";
+    apiFetch(url)
+      .then((res) => setMaterials(res.materials || []))
+      .catch(() => {});
 
     const handleClassChange = (e: any) => {
       setActiveClass(e.detail);
       setResponse(null);
-      if (e.detail?.id) {
-        apiFetch(`/materials/?classroom_id=${e.detail.id}`)
-          .then((res) => setMaterials(res.materials || []))
-          .catch(() => {});
-      }
+      const nextUrl = e.detail?.id
+        ? `/materials/?classroom_id=${e.detail.id}`
+        : "/materials/";
+      apiFetch(nextUrl)
+        .then((res) => setMaterials(res.materials || []))
+        .catch(() => {});
     };
 
     window.addEventListener("classroomChanged", handleClassChange);
@@ -66,10 +68,6 @@ const PDFExplainer = () => {
       toast.error("Please enter a concept or question to explain");
       return;
     }
-    if (!activeClass) {
-      toast.error("Please select an enrolled classroom first.");
-      return;
-    }
 
     setLoading(true);
     setQuery(q);
@@ -78,7 +76,7 @@ const PDFExplainer = () => {
       const data: ExplainerResponse = await apiFetch("/materials/query", {
         method: "POST",
         body: JSON.stringify({
-          classroom_id: activeClass.id,
+          classroom_id: activeClass?.id || "global",
           query: q,
         }),
       });

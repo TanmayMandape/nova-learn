@@ -232,15 +232,16 @@ class DatabaseService:
     # ── COURSE MATERIALS / PDFS ─────────────────────────────────────────────
 
     @staticmethod
-    def save_material(classroom_id: str, title: str, filename: str, file_path: str, doc_type: str = "pdf", pages: int = 0, chunks: int = 0) -> dict:
+    def save_material(classroom_id: Optional[str], title: str, filename: str, file_path: str, doc_type: str = "pdf", pages: int = 0, chunks: int = 0) -> dict:
         mid = str(uuid.uuid4())
         now = datetime.utcnow().isoformat()
+        effective_classroom_id = (classroom_id or "").strip() or "global"
         conn = get_db_connection()
         cursor = conn.cursor()
         cursor.execute(
             """INSERT INTO course_materials (id, classroom_id, title, filename, file_path, doc_type, pages, chunks, created_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (mid, classroom_id, title, filename, file_path, doc_type, pages, chunks, now)
+            (mid, effective_classroom_id, title, filename, file_path, doc_type, pages, chunks, now)
         )
         conn.commit()
         cursor.execute("SELECT * FROM course_materials WHERE id = ?", (mid,))
@@ -252,8 +253,16 @@ class DatabaseService:
     def get_materials(classroom_id: Optional[str] = None) -> List[dict]:
         conn = get_db_connection()
         cursor = conn.cursor()
-        if classroom_id:
-            cursor.execute("SELECT * FROM course_materials WHERE classroom_id = ? ORDER BY created_at DESC", (classroom_id,))
+        cleaned = (classroom_id or "").strip()
+        if cleaned and cleaned not in ("all", "global"):
+            cursor.execute(
+                "SELECT * FROM course_materials WHERE classroom_id = ? OR classroom_id = 'global' ORDER BY created_at DESC",
+                (cleaned,)
+            )
+        elif cleaned == "global":
+            cursor.execute(
+                "SELECT * FROM course_materials WHERE classroom_id = 'global' ORDER BY created_at DESC"
+            )
         else:
             cursor.execute("SELECT * FROM course_materials ORDER BY created_at DESC")
         rows = cursor.fetchall()

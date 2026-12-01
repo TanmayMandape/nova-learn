@@ -14,12 +14,14 @@ import {
   GraduationCap,
   Plus,
   ArrowRight,
+  FolderOpen,
+  ExternalLink,
 } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import GlowButton from "@/components/GlowButton";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
-import { apiFetch } from "@/lib/api";
+import { API, apiFetch } from "@/lib/api";
 import { getDemoUser, getActiveClassroom, setActiveClassroom, ClassroomInfo } from "@/lib/auth";
 import { DEMO_LECTURE_RECORD, DEMO_LECTURE } from "@/data/demoLecture";
 import { toast } from "sonner";
@@ -27,6 +29,7 @@ import { toast } from "sonner";
 const navItems = [
   { icon: BookOpen, label: "Overview", path: "/student" },
   { icon: Megaphone, label: "Announcements", path: "/student/announcements" },
+  { icon: FolderOpen, label: "Learning Materials", path: "/student/materials" },
   { icon: Zap, label: "AI Lecture Notes", path: "/student/notes" },
   { icon: FileText, label: "PDF AI Explainer", path: "/student/explainer" },
   { icon: ClipboardList, label: "Assignments & Quizzes", path: "/student/assignments" },
@@ -133,6 +136,7 @@ const StudentOverview = () => {
   const [classrooms, setClassrooms] = useState<ClassroomInfo[]>([]);
   const [activeClass, setActiveClass] = useState<ClassroomInfo | null>(getActiveClassroom());
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [materials, setMaterials] = useState<any[]>([]);
   // Seed with demo lecture so it's visible immediately
   const [latestLecture, setLatestLecture] = useState<any>(DEMO_LECTURE_RECORD);
   const [joinCode, setJoinCode] = useState("");
@@ -140,6 +144,11 @@ const StudentOverview = () => {
   const [showJoinModal, setShowJoinModal] = useState(false);
 
   useEffect(() => {
+    // Fetch global learning materials regardless of classroom enrollment
+    apiFetch("/materials/")
+      .then((res: any) => setMaterials(res.materials || []))
+      .catch(() => { /* silent */ });
+
     // Fetch classrooms silently — 404s do NOT block the page
     if (user?.id) {
       apiFetch(`/classrooms/enrolled/${user.id}`)
@@ -315,6 +324,55 @@ const StudentOverview = () => {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Global Learning Materials */}
+      <div className="glass p-6 rounded-2xl mt-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-display font-semibold text-base flex items-center gap-2">
+            <FolderOpen className="w-4 h-4 text-primary" /> Learning Materials
+          </h2>
+          <button
+            onClick={() => navigate("/student/materials")}
+            className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
+          >
+            View All Learning Materials <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
+        {materials.length === 0 ? (
+          <div className="text-center py-6 text-xs text-muted-foreground">
+            <p>No PDFs uploaded by faculty yet.</p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {materials.slice(0, 3).map((m: any) => (
+              <div
+                key={m.id}
+                className="p-3.5 rounded-xl border bg-muted/20 border-border flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground truncate">{m.title}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      {m.filename} • {new Date(m.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={`${API}${m.file_url || `/materials/${m.id}/file`}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-primary hover:underline shrink-0 flex items-center gap-1"
+                >
+                  Open <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Join Classroom Modal */}

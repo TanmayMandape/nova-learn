@@ -45,3 +45,55 @@ export async function apiFetch(path: string, options: RequestInit = {}) {
 
   return res.json();
 }
+
+export function uploadWithProgress(
+  path: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void
+): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API}${path}`);
+
+    const user = getDemoUser();
+    const activeClass = getActiveClassroom();
+    if (user) {
+      xhr.setRequestHeader("X-User-Id", user.id);
+      xhr.setRequestHeader("X-User-Role", user.role);
+      xhr.setRequestHeader("X-User-Email", user.email);
+    }
+    if (activeClass) {
+      xhr.setRequestHeader("X-Classroom-Id", activeClass.id);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && onProgress) {
+        const percent = Math.round((event.loaded / event.total) * 100);
+        onProgress(percent);
+      }
+    };
+
+    xhr.onload = () => {
+      const text = xhr.responseText || "";
+      let data: any = null;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        // Non-JSON response
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data ?? {});
+      } else {
+        const msg = data?.detail || data?.message || text || `Request failed with status ${xhr.status}`;
+        reject(new Error(msg));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error while uploading PDF. Please ensure the backend server is running."));
+    };
+
+    xhr.send(formData);
+  });
+}

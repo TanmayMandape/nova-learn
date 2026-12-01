@@ -108,7 +108,8 @@ def extract_figures_summary(pdf_path: str) -> List[dict]:
     return figures
 
 
-def process_and_index_pdf(pdf_path: str, classroom_id: str) -> Tuple[Any, int, int, str, List[dict]]:
+def process_and_index_pdf(pdf_path: str, classroom_id: Optional[str] = "global") -> Tuple[Any, int, int, str, List[dict]]:
+    effective_cid = (classroom_id or "").strip() or "global"
     if is_scanned_pdf(pdf_path):
         pages = load_scanned_pdf(pdf_path)
         pdf_type = "scanned (OCR)"
@@ -128,8 +129,8 @@ def process_and_index_pdf(pdf_path: str, classroom_id: str) -> Tuple[Any, int, i
     if not chunks:
         chunks = pages
 
-    # Persistent Chroma directory for this classroom
-    classroom_chroma_dir = os.path.join(CHROMA_BASE_DIR, f"class_{classroom_id}")
+    # Persistent Chroma directory for this classroom/global scope
+    classroom_chroma_dir = os.path.join(CHROMA_BASE_DIR, f"class_{effective_cid}")
     embeddings = SimpleEmbeddings()
 
     vectorstore = Chroma.from_documents(
@@ -139,17 +140,18 @@ def process_and_index_pdf(pdf_path: str, classroom_id: str) -> Tuple[Any, int, i
     )
 
     chains = build_explainer_chains(vectorstore)
-    _classroom_chains[classroom_id] = chains
-    _classroom_vectorstores[classroom_id] = vectorstore
+    _classroom_chains[effective_cid] = chains
+    _classroom_vectorstores[effective_cid] = vectorstore
 
     return vectorstore, len(pages), len(chunks), pdf_type, figures
 
 
-def get_vectorstore_for_classroom(classroom_id: str):
-    if classroom_id in _classroom_vectorstores:
-        return _classroom_vectorstores[classroom_id]
+def get_vectorstore_for_classroom(classroom_id: Optional[str] = "global"):
+    effective_cid = (classroom_id or "").strip() or "global"
+    if effective_cid in _classroom_vectorstores:
+        return _classroom_vectorstores[effective_cid]
 
-    classroom_chroma_dir = os.path.join(CHROMA_BASE_DIR, f"class_{classroom_id}")
+    classroom_chroma_dir = os.path.join(CHROMA_BASE_DIR, f"class_{effective_cid}")
     if os.path.exists(classroom_chroma_dir):
         try:
             embeddings = SimpleEmbeddings()
@@ -157,11 +159,11 @@ def get_vectorstore_for_classroom(classroom_id: str):
                 persist_directory=classroom_chroma_dir,
                 embedding_function=embeddings
             )
-            _classroom_vectorstores[classroom_id] = vectorstore
-            _classroom_chains[classroom_id] = build_explainer_chains(vectorstore)
+            _classroom_vectorstores[effective_cid] = vectorstore
+            _classroom_chains[effective_cid] = build_explainer_chains(vectorstore)
             return vectorstore
         except Exception as e:
-            print(f"Error loading vectorstore for {classroom_id}: {e}")
+            print(f"Error loading vectorstore for {effective_cid}: {e}")
     return None
 
 
@@ -206,17 +208,20 @@ Return ONLY a JSON object with these 5 keys:
     return {"explain": run_query, "retriever": retriever}
 
 
-def query_pdf_explainer(classroom_id: str, query: str) -> Dict[str, str]:
-    if classroom_id in _classroom_chains:
-        return _classroom_chains[classroom_id]["explain"](query)
+def query_pdf_explainer(classroom_id: Optional[str], query: str) -> Dict[str, str]:
+    effective_cid = (classroom_id or "").strip() or "global"
+    candidate_ids = [effective_cid] if effective_cid == "global" else [effective_cid, "global"]
 
-    vs = get_vectorstore_for_classroom(classroom_id)
-    if vs:
-        return _classroom_chains[classroom_id]["explain"](query)
+    for cid in candidate_ids:
+        if cid in _classroom_chains:
+            return _classroom_chains[cid]["explain"](query)
+        vs = get_vectorstore_for_classroom(cid)
+        if vs:
+            return _classroom_chains[cid]["explain"](query)
 
-    # If no PDF uploaded for this classroom yet, provide a helpful message
+    # If no PDF uploaded yet, provide a helpful message
     return {
-        "answer": f"No course materials or PDFs have been uploaded to this classroom yet. Once faculty uploads a syllabus or notes PDF, full RAG-based explanations will appear here.",
+        "answer": "No course materials or PDFs have been uploaded yet. Once faculty uploads a syllabus or notes PDF, full RAG-based explanations will appear here.",
         "realworld": "Upload course documents in the Faculty Dashboard to enable real-world engineering analogies.",
         "code": "# Once course PDFs are uploaded, sample code demonstrating the concepts will generate here.\nprint('Awaiting course documents')",
         "why": "Learning with AI-grounded course notes accelerates concept mastery.",

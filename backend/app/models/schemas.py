@@ -51,10 +51,11 @@ class Enrollment(BaseModel):
 # ── Course Material Models ───────────────────────────────────────────────────
 class CourseMaterial(BaseModel):
     id: str
-    classroom_id: str
+    classroom_id: Optional[str] = "global"
     title: str
     filename: str
     file_path: Optional[str] = None
+    file_url: Optional[str] = None
     doc_type: str = "pdf"
     pages: int = 0
     chunks: int = 0
